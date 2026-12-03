@@ -1,9 +1,9 @@
-# Maximaal geoptimaliseerde & stabiele Slimmemeter YAML (Zuidwijk SlimmeLezer+)
+# Maximaal geoptimaliseerde Slimmemeter YAML (3-fasen + Zonnepanelen op 2 fasen)
 substitutions:
   device_name: slimmelezer
-  max_power_total: "20.0" # Max totaal vermogen in kW
-  max_power_phase: "8.0"  # Max vermogen per fase in kW
-  max_current: "35.0"     # Max stroomsterkte per fase in Ampère
+  max_power_total: "25.0" # Ruime marge boven 3x25A (17.25 kW)
+  max_power_phase: "9.0"  # Vangt ook kortstondige overbelasting per fase op (~39A)
+  max_current: "40.0"     # Laat echte inschakel- en overbelastingspieken 
 
 esphome:
   name: ${device_name}
@@ -11,21 +11,21 @@ esphome:
   friendly_name: slimmemeter
 
 esp8266:
-  restore_from_flash: false # Bespaart RAM en voorkomt flash-slijtage/stutter
+  restore_from_flash: false # Bespaart RAM en voorkomt flash-slijtage
   board: d1_mini
 
 wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
-  # Verlaagt piekstroom op de P1-poort drastisch (voorkomt brownout-restarts)
-  # Verhoog naar 16dB of 17dB als je wifi-signaal te zwak wordt
-  output_power: 14dB
+  output_power: 14dB      # Verlaagt piekstroom op P1-poort (voorkomt brownouts)
+  power_save_mode: none   # Voorkomt stroompieken door aan/uitschakelen wifi-radio
+  fast_connect: true      # Verbindt direct zonder alle kanalen te scannen
   ap:
     ssid: ${device_name}
 
 logger:
   baud_rate: 0
-  level: ERROR # Alleen echte fouten loggen bespaart veel RAM en CPU
+  level: ERROR            # Alleen echte fouten loggen bespaart veel RAM en CPU
 
 api:
   encryption:
@@ -38,9 +38,13 @@ ota:
 uart:
   baud_rate: 115200
   rx_pin: D7
-  rx_buffer_size: 1524 # 1.5KB buffer voor NL DSMR5 telegrammen
+  rx_buffer_size: 1524    # 1.5KB buffer voor NL DSMR5 telegrammen
 
-## RESET & STATUS FUNCTION ##
+## KNOPPEN & STATUS LED ##
+button:
+  - platform: restart
+    name: "SlimmeLezer Herstarten" # Veilige herstart vanuit HA zonder factory reset
+
 switch:
   - platform: factory_reset
     name: Restart with Factory Default Settings
@@ -63,11 +67,11 @@ binary_sensor:
 light:
   - platform: status_led
     name: "Status LED"
-    internal: true # Geeft visuele status in de meterkast zonder API-verkeer
+    internal: true        # Visuele status in meterkast zonder API-verkeer
     pin:
       number: GPIO02
       inverted: true
-## END RESET & STATUS FUNCTION ##
+## EINDE KNOPPEN & LED ##
 
 dsmr:
   id: dsmr_instance
@@ -82,7 +86,7 @@ sensor:
         - lambda: 'if (x <= 0.0) return {}; return x;'
         - or:
             - throttle: 1min
-            - delta: 0.005 # Update per 5 Wh i.p.v. 1 Wh
+            - delta: 0.005
 
     energy_delivered_tariff2:
       name: "Energy Consumed Tariff 2"
@@ -117,8 +121,8 @@ sensor:
             min_value: 0.0
             max_value: ${max_power_total}
         - or:
-            - throttle: 5s     # Voorkomt 1-seconde spam naar HA
-            - delta: 0.050     # Directe update bij sprong van >= 50 Watt
+            - throttle: 5s
+            - delta: 0.050
 
     power_returned:
       name: "Power Produced"
@@ -141,7 +145,7 @@ sensor:
             max_value: ${max_current}
         - or:
             - throttle: 15s
-            - delta: 1.0 # Vangt inschakelpieken (>= 1A) direct op
+            - delta: 1.0
 
     current_l2:
       name: "Current Phase 2"
@@ -165,7 +169,7 @@ sensor:
             - throttle: 15s
             - delta: 1.0
 
-    # --- VERMOGEN PER FASE (kW) ---
+    # --- VERMOGEN VERBRUIK PER FASE (kW) ---
     power_delivered_l1:
       name: "Power Consumed Phase 1"
       accuracy_decimals: 3
@@ -174,8 +178,8 @@ sensor:
             min_value: 0.0
             max_value: ${max_power_phase}
         - or:
-            - throttle: 15s    # Gewone throttle spaart RAM t.o.v. throttle_average
-            - delta: 0.030     # Directe update bij >= 30 Watt verandering
+            - throttle: 15s
+            - delta: 0.030
 
     power_delivered_l2:
       name: "Power Consumed Phase 2"
@@ -199,6 +203,8 @@ sensor:
             - throttle: 15s
             - delta: 0.030
 
+    # --- VERMOGEN TERUGLEVERING PER FASE (kW) ---
+    # Tip: verwijder de ene fase hieronder waar GEEN zonnepanelen op zijn aangesloten
     power_returned_l1:
       name: "Power Produced Phase 1"
       accuracy_decimals: 3
@@ -233,6 +239,7 @@ sensor:
             - delta: 0.030
 
     # --- GASVERBRUIK (m³) ---
+    # Verwijder dit blok als je van het gas af bent (warmtepomp/stadsverwarming)
     gas_delivered:
       name: "Gas Consumed"
       accuracy_decimals: 3
@@ -245,4 +252,8 @@ sensor:
   # --- DIAGNOSTIEK ---
   - platform: uptime
     name: "SlimmeLezer Uptime"
+    update_interval: 5min
+
+  - platform: wifi_signal
+    name: "SlimmeLezer WiFi Signaal"
     update_interval: 60s
