@@ -1,0 +1,59 @@
+esphome:
+  name: mitsubishi-mfz-kt50vg
+  friendly_name: Floor AC
+
+esp32:
+  board: m5stack-atom
+  framework:
+    type: arduino
+
+logger:
+  baud_rate: 0 # Required so hardware UART doesn't conflict with serial logging
+
+api:
+  encryption:
+    key: "YOUR_API_ENCRYPTION_KEY"
+
+ota:
+  - platform: esphome
+    password: "YOUR_OTA_PASSWORD"
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+external_components:
+  - source: github://echavet/MitsubishiCN105Esphome@main
+    refresh: 0s
+
+uart:
+  id: hp_uart
+  baud_rate: 2400
+  tx_pin: GPIO32
+  rx_pin: GPIO26
+
+climate:
+  - platform: mitsubishi_cn105
+    name: "Living Room AC"
+    uart_id: hp_uart
+    update_interval: 2s
+    horizontal_vane_select:
+      name: "Horizontal Vane"
+    vertical_vane_select:
+      name: "Vertical Vane"
+
+# Optional: Onboard RGB LED & Button on Atom Lite
+light:
+  - platform: esp32_rmt_led_strip
+    rgb_order: GRB
+    pin: GPIO27
+    num_leds: 1
+    chipset: SK6812
+    name: "Atom Status LED"
+
+binary_sensor:
+  - platform: gpio
+    pin:
+      number: GPIO39
+      inverted: true
+    name: "Atom Button"

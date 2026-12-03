@@ -42,7 +42,7 @@ ota:
 uart:
   baud_rate: 115200
   rx_pin: D7
-  rx_buffer_size: 1024 # 1KB is precies groot genoeg voor een NL DSMR5 telegram
+  rx_buffer_size: 1524 # 1KB is precies groot genoeg voor een NL DSMR5 telegram
 
 ## RESET FUNCTION ##
 switch:
@@ -64,18 +64,18 @@ binary_sensor:
       then:
         - switch.turn_on: resetbutton
 
-light:
-  - platform: status_led
-    name: "Status LED"
-    internal: true # Bespaart API-verkeer
-    pin:
-      number: GPIO02
-      inverted: true
+#light:
+#  - platform: status_led
+#    name: "Status LED"
+#    internal: true # Bespaart API-verkeer
+#    pin:
+#      number: GPIO02
+#      inverted: true
 ## END RESET FUNCTION ##
 
 dsmr:
   id: dsmr_instance
-  max_telegram_length: 1024
+  max_telegram_length: 1524
 
 sensor:
   # --- TOTAALSTANDEN ENERGIE (kWh) ---
@@ -120,9 +120,9 @@ sensor:
         - clamp:
             min_value: 0.0
             max_value: ${max_power_total}
-        - or:
-            - throttle_average: 10s # Veel lichter voor RAM dan sliding_window
-            - delta: 0.050          # Directe update bij sprong van >= 50 Watt
+#        - or:
+#            - throttle_average: 5s # Veel lichter voor RAM dan sliding_window
+#            - delta: 0.050          # Directe update bij sprong van >= 50 Watt
 
     power_returned:
       name: "Power Produced"
@@ -131,9 +131,9 @@ sensor:
         - clamp:
             min_value: 0.0
             max_value: ${max_power_total}
-        - or:
-            - throttle_average: 10s
-            - delta: 0.050
+ #       - or:
+ #           - throttle_average: 5s
+ #           - delta: 0.050
 
     # --- STROOMSTERKTE PER FASE (A) ---
     current_l1:
@@ -251,7 +251,3 @@ sensor:
     name: "SlimmeLezer Uptime"
     update_interval: 60s
 
-text_sensor:
-  - platform: debug
-    reset_reason:
-      name: "SlimmeLezer Reset Reason"
