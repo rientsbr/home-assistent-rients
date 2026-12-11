@@ -42,12 +42,13 @@ status_led:
 
 api:
   reboot_timeout: 0s
+#  encryption:
+#    key: !secret api_encryption_key  # Of plak hier direct je 32-byte base64 sleutel
 
 ota:
   - platform: esphome
     id: ota_esphome
 
-# Enable logging
 logger:
   level: INFO
 
@@ -58,6 +59,7 @@ uart:
       inverted: true
     baud_rate: 115200
     rx_buffer_size: 1700
+  # Onderstaande UART is voor de P1-doorluspoort (laadpaal/thuisbatterij)
   - id: p1_bridge_uart
     tx_pin: 21
     baud_rate: 115200
@@ -138,7 +140,7 @@ sensor:
             min_value: 0
             max_value: ${max_power_total}
             ignore_out_of_range: true
-          - or:
+        - or:
             - throttle: 5s
             - delta: 50
     electricity_failures:
@@ -275,6 +277,8 @@ sensor:
             - delta: 30
     gas_delivered:
       name: Gas Consumed
+      device_class: gas
+      unit_of_measurement: "m³"
       state_class: total_increasing
       filters:
         - lambda: 'if (x <= 0.0) return {}; return x;'
