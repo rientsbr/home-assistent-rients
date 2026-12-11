@@ -42,8 +42,8 @@ status_led:
 
 api:
   reboot_timeout: 0s
-#  encryption:
-#    key: !secret api_encryption_key  # Of plak hier direct je 32-byte base64 sleutel
+  encryption:
+    key: !secret slimmelezer__encryption_key # Of plak hier direct je 32-byte base64 sleutel
 
 ota:
   - platform: esphome
@@ -143,12 +143,6 @@ sensor:
         - or:
             - throttle: 5s
             - delta: 50
-    electricity_failures:
-      name: Electricity Failures
-      icon: mdi:alert
-    electricity_long_failures:
-      name: Long Electricity Failures
-      icon: mdi:alert
     voltage_l1:
       name: Voltage Phase 1
       filters:
@@ -296,10 +290,10 @@ text_sensor:
         then:
           - lambda: |-
               p1_bridge_uart->write_str(x.c_str());
-    identification:
-      name: DSMR Identification
-    p1_version:
-      name: DSMR Version
-  - platform: version
-    name: ESPHome Version
-    hide_timestamp: true
+#    identification:
+#      name: DSMR Identification
+#    p1_version:
+#      name: DSMR Version
+#  - platform: version
+#    name: ESPHome Version
+#    hide_timestamp: true
