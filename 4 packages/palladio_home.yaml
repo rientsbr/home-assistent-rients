@@ -11,9 +11,9 @@ template:
         device_class: "power"
         state_class: "measurement"
         state: >
-          {% set consumption = states('sensor.power_consumed') | float(0) %}
-          {% set production = states('sensor.power_produced') | float(0) %}
-          {{ (consumption - production) *1000 | round(2) }}
+          {% set consumption = states('sensor.power_consumed_pro') | float(0) %}
+          {% set production = states('sensor.power_produced_pro') | float(0) %}
+          {{ (consumption - production) | round(2) }}
 
       # Deze sensor is gemaakt voor Home Battery Controkl omdat deze exacte waarde gebruikt word in de Node-RED scripts
       #
@@ -31,9 +31,9 @@ template:
         device_class: power
         state_class: measurement
         state: >
-          {% set consumption = states('sensor.power_consumed_phase_1') | float(none) %}
-          {% set production = states('sensor.power_produced_phase_1') | float(none) %}
-          {{ (consumption - production) *1000 | round(2) }}
+          {% set consumption = states('sensor.power_consumed_phase_1_pro') | float(none) %}
+          {% set production = states('sensor.power_produced_phase_1_pro') | float(none) %}
+          {{ (consumption - production) | round(2) }}
 
       - name: L1 Fase 2
         unique_id: l1_meter_fase2
@@ -41,9 +41,9 @@ template:
         device_class: power
         state_class: measurement
         state: >
-          {% set consumption = states('sensor.power_consumed_phase_2') | float(0) %}
-          {% set production = states('sensor.power_produced_phase_2') | float(0) %}
-          {{ ((consumption - production) * 1000) | round(2) }}
+          {% set consumption = states('sensor.power_consumed_phase_2_pro') | float(0) %}
+          {% set production = states('sensor.power_produced_phase_2_pro') | float(0) %}
+          {{ (consumption - production) | round(2) }}
 
       - name: L1 Fase 3
         unique_id: l1_meter_fase3
@@ -51,9 +51,9 @@ template:
         device_class: power
         state_class: measurement
         state: >
-          {% set consumption = states('sensor.power_consumed_phase_3') | float(none) %}
-          {% set production = states('sensor.power_produced_phase_3') | float(none) %}
-          {{ (consumption - production) *1000 | round(2) }}
+          {% set consumption = states('sensor.power_consumed_phase_3_pro') | float(none) %}
+          {% set production = states('sensor.power_produced_phase_3_pro') | float(none) %}
+          {{ (consumption - production) | round(2) }}
 
 
       # Nu een aantal sensoren die de Amperes (stroom) per fase weergeven. 
@@ -64,9 +64,9 @@ template:
         device_class: current
         state_class: measurement
         state: >
-          {% set ingestelde_ampere = states('sensor.current_phase_1') | float(0) %}
-          {% set geproduceerd = states('sensor.power_produced_phase_1') | float(0) %}
-          {% set geconsumeerd = states('sensor.power_consumed_phase_1') | float(0) %}
+          {% set ingestelde_ampere = states('sensor.current_phase_1_pro') | float(0) %}
+          {% set geproduceerd = states('sensor.power_produced_phase_1_pro') | float(0) %}
+          {% set geconsumeerd = states('sensor.power_consumed_phase_1_pro') | float(0) %}
           {% set basis_ampere = ingestelde_ampere | abs %}
           
           {% if geproduceerd > geconsumeerd %}
@@ -83,9 +83,9 @@ template:
         device_class: current
         state_class: measurement
         state: >
-          {% set ingestelde_ampere = states('sensor.current_phase_2') | float(0) %}
-          {% set geproduceerd = states('sensor.power_produced_phase_2') | float(0) %}
-          {% set geconsumeerd = states('sensor.power_consumed_phase_2') | float(0) %}
+          {% set ingestelde_ampere = states('sensor.current_phase_2_pro') | float(0) %}
+          {% set geproduceerd = states('sensor.power_produced_phase_2_pro') | float(0) %}
+          {% set geconsumeerd = states('sensor.power_consumed_phase_2_pro') | float(0) %}
           {% set basis_ampere = ingestelde_ampere | abs %}
           
           {% if geproduceerd > geconsumeerd %}
@@ -159,7 +159,7 @@ template:
       entity_id:
       - sensor.berekende_l1_ampere
       - sensor.berekende_l2_ampere
-      - sensor.current_phase_3
+      - sensor.current_phase_3_pro
 
     - platform: time
       at: "00:00:00"
@@ -206,7 +206,7 @@ template:
         {% if trigger.id == 'reset' %}
           0
         {% else %}
-          {% set huidig = states('sensor.current_phase_3') | float(0) %}
+          {% set huidig = states('sensor.current_phase_3_pro') | float(0) %}
           {% set vorig_max = this.state | float(0) %}
           {{ [huidig, vorig_max] | max }}
         {% endif %}
@@ -238,7 +238,6 @@ template:
           {% set current_temp = state_attr('climate.zolder', 'current_temperature') | float(2) %}
           {% set set_temp = state_attr('climate.zolder', 'temperature') | float(2) %}
           {{ (set_temp - current_temp) * 10 | round(2) }}
-
 
 input_button:
   reset_max_vermogen:
