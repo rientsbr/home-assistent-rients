@@ -1,27 +1,28 @@
 substitutions:
   device_name: slimmelezer-pro
-  device_description: "SlimmeLezer Pro (ESP32C3) module to read your smart meter"
+  device_description: SlimmeLezer Pro (ESP32C3) module to read your smart meter
   friendly_name: SlimmeLezer Pro
-  max_power_total: "25000"                      # Ruime marge boven 3x25A (17.25 kW)
-  max_power_phase: "9000"                       # Vangt ook kortstondige overbelasting per fase op (~39A)
-  max_current: "40.0"                           # Laat echte inschakel- en overbelastingspieken 
-
+  max_power_total: "25000"  # Ruime marge boven 3x25A (17.25 kW)
+  max_power_phase: "9000"   # Vangt ook kortstondige overbelasting per fase op (~39A)
+  max_current: "40.0"       # Laat echte inschakel- en overbelastingspieken door
 
 esphome:
   name: ${device_name}
-  comment: "${device_description}" 
+  comment: ${device_description}
   name_add_mac_suffix: false
   platformio_options:
     upload_speed: 1500000
-    board_build.flash_mode: dio
   friendly_name: ${friendly_name}
-    
+
 esp32:
   board: esp32-c3-devkitm-1
+  flash_mode: dio
   framework:
     type: esp-idf
+    advanced:
+      flash_chip: generic
 
-### ETHERNET ####
+### ETHERNET ###
 ethernet:
   type: W5500
   clk_pin: GPIO06
@@ -37,7 +38,7 @@ status_led:
   pin:
     number: GPIO08
     inverted: true
-    id: led
+  id: led
 
 api:
   reboot_timeout: 0s
@@ -45,7 +46,7 @@ api:
 ota:
   - platform: esphome
     id: ota_esphome
-  
+
 # Enable logging
 logger:
   level: INFO
@@ -58,9 +59,8 @@ uart:
     baud_rate: 115200
     rx_buffer_size: 1700
   - id: p1_bridge_uart
-    tx_pin:
-      number: 21
-    baud_rate: 115200  
+    tx_pin: 21
+    baud_rate: 115200
 
 dsmr:
   id: dsmr_instance
@@ -68,123 +68,170 @@ dsmr:
   receive_timeout: 200ms
   max_telegram_length: 2400
 
-button:  
+button:
   - platform: restart
-    name: "_Restart device"
+    name: _Restart device
     id: reboot
   - platform: factory_reset
-    name: "_Restart with Factory Default Settings"
-
+    name: _Restart with Factory Default Settings
 
 sensor:
   - platform: dsmr
     energy_delivered_tariff1:
-      name: "Energy Consumed Tariff 1"
+      name: Energy Consumed Tariff 1
       state_class: total_increasing
       device_class: energy
     energy_delivered_tariff2:
-      name: "Energy Consumed Tariff 2"
+      name: Energy Consumed Tariff 2
       state_class: total_increasing
       device_class: energy
     energy_returned_tariff1:
-      name: "Energy Produced Tariff 1"
+      name: Energy Produced Tariff 1
       state_class: total_increasing
+      device_class: energy
     energy_returned_tariff2:
-      name: "Energy Produced Tariff 2"
+      name: Energy Produced Tariff 2
       state_class: total_increasing
+      device_class: energy
     power_delivered:
-      name: "Power Consumed"
-      unit_of_measurement: "W"
-      state_class: "measurement"
+      name: Power Consumed
+      unit_of_measurement: W
+      state_class: measurement
       accuracy_decimals: 0
       filters:
         - multiply: 1000
+        - clamp:
+            min_value: 0
+            max_value: ${max_power_total}
+            ignore_out_of_range: true
     power_returned:
-      name: "Power Produced"
-      unit_of_measurement: "W"
-      state_class: "measurement"
+      name: Power Produced
+      unit_of_measurement: W
+      state_class: measurement
       accuracy_decimals: 0
       filters:
         - multiply: 1000
+        - clamp:
+            min_value: 0
+            max_value: ${max_power_total}
+            ignore_out_of_range: true
     electricity_failures:
-      name: "Electricity Failures"
+      name: Electricity Failures
       icon: mdi:alert
     electricity_long_failures:
-      name: "Long Electricity Failures"
+      name: Long Electricity Failures
       icon: mdi:alert
     voltage_l1:
-      name: "Voltage Phase 1"
+      name: Voltage Phase 1
     voltage_l2:
-      name: "Voltage Phase 2"
+      name: Voltage Phase 2
     voltage_l3:
-      name: "Voltage Phase 3"
+      name: Voltage Phase 3
     current_l1:
-      name: "Current Phase 1"
+      name: Current Phase 1
+      filters:
+        - clamp:
+            min_value: 0
+            max_value: ${max_current}
+            ignore_out_of_range: true
     current_l2:
-      name: "Current Phase 2"
+      name: Current Phase 2
+      filters:
+        - clamp:
+            min_value: 0
+            max_value: ${max_current}
+            ignore_out_of_range: true
     current_l3:
-      name: "Current Phase 3"
+      name: Current Phase 3
+      filters:
+        - clamp:
+            min_value: 0
+            max_value: ${max_current}
+            ignore_out_of_range: true
     power_delivered_l1:
-      name: "Power Consumed Phase 1"
-      unit_of_measurement: "W"
-      state_class: "measurement"
+      name: Power Consumed Phase 1
+      unit_of_measurement: W
+      state_class: measurement
       accuracy_decimals: 0
       filters:
         - multiply: 1000
+        - clamp:
+            min_value: 0
+            max_value: ${max_power_phase}
+            ignore_out_of_range: true
     power_delivered_l2:
-      name: "Power Consumed Phase 2"
-      unit_of_measurement: "W"
-      state_class: "measurement"
+      name: Power Consumed Phase 2
+      unit_of_measurement: W
+      state_class: measurement
       accuracy_decimals: 0
       filters:
         - multiply: 1000
+        - clamp:
+            min_value: 0
+            max_value: ${max_power_phase}
+            ignore_out_of_range: true
     power_delivered_l3:
-      name: "Power Consumed Phase 3"
-      unit_of_measurement: "W"
-      state_class: "measurement"
+      name: Power Consumed Phase 3
+      unit_of_measurement: W
+      state_class: measurement
       accuracy_decimals: 0
       filters:
         - multiply: 1000
+        - clamp:
+            min_value: 0
+            max_value: ${max_power_phase}
+            ignore_out_of_range: true
     power_returned_l1:
-      name: "Power Produced Phase 1"
-      unit_of_measurement: "W"
-      state_class: "measurement"
+      name: Power Produced Phase 1
+      unit_of_measurement: W
+      state_class: measurement
       accuracy_decimals: 0
       filters:
         - multiply: 1000
+        - clamp:
+            min_value: 0
+            max_value: ${max_power_phase}
+            ignore_out_of_range: true
     power_returned_l2:
-      name: "Power Produced Phase 2"
-      unit_of_measurement: "W"
-      state_class: "measurement"
+      name: Power Produced Phase 2
+      unit_of_measurement: W
+      state_class: measurement
       accuracy_decimals: 0
       filters:
         - multiply: 1000
+        - clamp:
+            min_value: 0
+            max_value: ${max_power_phase}
+            ignore_out_of_range: true
     power_returned_l3:
-      name: "Power Produced Phase 3"
-      unit_of_measurement: "W"
-      state_class: "measurement"
+      name: Power Produced Phase 3
+      unit_of_measurement: W
+      state_class: measurement
       accuracy_decimals: 0
       filters:
         - multiply: 1000
+        - clamp:
+            min_value: 0
+            max_value: ${max_power_phase}
+            ignore_out_of_range: true
     gas_delivered:
-      name: "Gas Consumed"
+      name: Gas Consumed
       state_class: total_increasing
 
 text_sensor:
   - platform: dsmr
     telegram:
-      name: "telegram"
+      name: telegram
       disabled_by_default: true
-      internal: True
+      internal: true
       on_value:
         then:
           - lambda: |-
               p1_bridge_uart->write_str(x.c_str());
     identification:
-      name: "DSMR Identification"
+      name: DSMR Identification
     p1_version:
-      name: "DSMR Version"
+      name: DSMR Version
   - platform: version
-    name: "ESPHome Version"
+    name: ESPHome Version
     hide_timestamp: true
-    
