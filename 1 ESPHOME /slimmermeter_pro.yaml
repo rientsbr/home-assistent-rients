@@ -81,18 +81,38 @@ sensor:
       name: Energy Consumed Tariff 1
       state_class: total_increasing
       device_class: energy
+      filters:
+        - lambda: 'if (x <= 0.0) return {}; return x;'
+        - or:
+            - throttle: 1min
+            - delta: 0.005
     energy_delivered_tariff2:
       name: Energy Consumed Tariff 2
       state_class: total_increasing
       device_class: energy
+      filters:
+        - lambda: 'if (x <= 0.0) return {}; return x;'
+        - or:
+            - throttle: 1min
+            - delta: 0.005
     energy_returned_tariff1:
       name: Energy Produced Tariff 1
       state_class: total_increasing
       device_class: energy
+      filters:
+        - lambda: 'if (x <= 0.0) return {}; return x;'
+        - or:
+            - throttle: 1min
+            - delta: 0.005
     energy_returned_tariff2:
       name: Energy Produced Tariff 2
       state_class: total_increasing
       device_class: energy
+      filters:
+        - lambda: 'if (x <= 0.0) return {}; return x;'
+        - or:
+            - throttle: 1min
+            - delta: 0.005
     power_delivered:
       name: Power Consumed
       unit_of_measurement: W
@@ -104,6 +124,9 @@ sensor:
             min_value: 0
             max_value: ${max_power_total}
             ignore_out_of_range: true
+        - or:
+            - throttle: 5s
+            - delta: 50
     power_returned:
       name: Power Produced
       unit_of_measurement: W
@@ -115,6 +138,9 @@ sensor:
             min_value: 0
             max_value: ${max_power_total}
             ignore_out_of_range: true
+          - or:
+            - throttle: 5s
+            - delta: 50
     electricity_failures:
       name: Electricity Failures
       icon: mdi:alert
@@ -123,10 +149,16 @@ sensor:
       icon: mdi:alert
     voltage_l1:
       name: Voltage Phase 1
+      filters:
+        - throttle: 30s
     voltage_l2:
       name: Voltage Phase 2
+      filters:
+        - throttle: 30s
     voltage_l3:
       name: Voltage Phase 3
+      filters:
+        - throttle: 30s
     current_l1:
       name: Current Phase 1
       filters:
@@ -134,6 +166,9 @@ sensor:
             min_value: 0
             max_value: ${max_current}
             ignore_out_of_range: true
+        - or:
+            - throttle: 15s
+            - delta: 1.0
     current_l2:
       name: Current Phase 2
       filters:
@@ -141,6 +176,9 @@ sensor:
             min_value: 0
             max_value: ${max_current}
             ignore_out_of_range: true
+        - or:
+            - throttle: 15s
+            - delta: 1.0
     current_l3:
       name: Current Phase 3
       filters:
@@ -148,6 +186,9 @@ sensor:
             min_value: 0
             max_value: ${max_current}
             ignore_out_of_range: true
+        - or:
+            - throttle: 15s
+            - delta: 1.0
     power_delivered_l1:
       name: Power Consumed Phase 1
       unit_of_measurement: W
@@ -159,6 +200,9 @@ sensor:
             min_value: 0
             max_value: ${max_power_phase}
             ignore_out_of_range: true
+        - or:
+            - throttle: 15s
+            - delta: 30
     power_delivered_l2:
       name: Power Consumed Phase 2
       unit_of_measurement: W
@@ -170,6 +214,9 @@ sensor:
             min_value: 0
             max_value: ${max_power_phase}
             ignore_out_of_range: true
+        - or:
+            - throttle: 15s
+            - delta: 30
     power_delivered_l3:
       name: Power Consumed Phase 3
       unit_of_measurement: W
@@ -181,6 +228,9 @@ sensor:
             min_value: 0
             max_value: ${max_power_phase}
             ignore_out_of_range: true
+        - or:
+            - throttle: 15s
+            - delta: 30
     power_returned_l1:
       name: Power Produced Phase 1
       unit_of_measurement: W
@@ -192,6 +242,9 @@ sensor:
             min_value: 0
             max_value: ${max_power_phase}
             ignore_out_of_range: true
+        - or:
+            - throttle: 15s
+            - delta: 30
     power_returned_l2:
       name: Power Produced Phase 2
       unit_of_measurement: W
@@ -203,6 +256,9 @@ sensor:
             min_value: 0
             max_value: ${max_power_phase}
             ignore_out_of_range: true
+        - or:
+            - throttle: 15s
+            - delta: 30
     power_returned_l3:
       name: Power Produced Phase 3
       unit_of_measurement: W
@@ -214,9 +270,17 @@ sensor:
             min_value: 0
             max_value: ${max_power_phase}
             ignore_out_of_range: true
+        - or:
+            - throttle: 15s
+            - delta: 30
     gas_delivered:
       name: Gas Consumed
       state_class: total_increasing
+      filters:
+        - lambda: 'if (x <= 0.0) return {}; return x;'
+        - or:
+            - throttle: 1h
+            - delta: 0.001
 
 text_sensor:
   - platform: dsmr
