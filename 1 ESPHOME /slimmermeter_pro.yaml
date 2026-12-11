@@ -40,8 +40,6 @@ status_led:
     inverted: true
   id: led
 
-
-
 api:
   reboot_timeout: 0s
   encryption:
@@ -51,9 +49,12 @@ ota:
   - platform: esphome
     encryption:
     id: ota_esphome
+    # password: !secret ota_password # Optioneel wachtwoord voor OTA-updates
 
 logger:
   level: INFO
+
+debug:
 
 uart:
   - id: p1_uart
@@ -81,6 +82,17 @@ button:
     name: _Restart with Factory Default Settings
 
 sensor:
+  - platform: uptime
+    name: Uptime
+    filters:
+      - throttle: 60s
+
+  - platform: debug
+    free:
+      name: Free Heap
+      filters:
+        - throttle: 60s
+
   - platform: dsmr
     energy_delivered_tariff1:
       name: Energy Consumed Tariff 1
@@ -287,16 +299,9 @@ text_sensor:
   - platform: dsmr
     telegram:
       name: telegram
-      disabled_by_default: true
       internal: true
       on_value:
         then:
           - lambda: |-
               p1_bridge_uart->write_str(x.c_str());
-#    identification:
-#      name: DSMR Identification
-#    p1_version:
-#      name: DSMR Version
-#  - platform: version
-#    name: ESPHome Version
-#    hide_timestamp: true
+
