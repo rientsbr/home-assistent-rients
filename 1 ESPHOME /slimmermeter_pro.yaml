@@ -40,6 +40,8 @@ status_led:
     inverted: true
   id: led
 
+
+
 api:
   reboot_timeout: 0s
   encryption:
