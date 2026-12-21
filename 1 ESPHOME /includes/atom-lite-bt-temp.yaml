@@ -2,6 +2,11 @@
 # Gemeenschappelijke basisconfiguratie - M5Stack Atom + ENV III
 # ==============================================================================
 
+# Haal onderstaande 4 regels uit commentaar als je dit bestand direct gebruikt (niet als package)
+# substitutions:
+#   device_name: m5stack-atom-env3
+#   friendly_name: "M5Stack Atom ENV III"
+
 esphome:
   name: ${device_name}
   friendly_name: ${friendly_name}
@@ -13,12 +18,11 @@ esp32:
     type: esp-idf
     advanced:
       sram1_as_iram: true
+      flash_chip: gd
 
 # --- Systeem & Logging --------------------------------------------------------
-
 logger:
   baud_rate: 0
-
 
 time:
   - platform: homeassistant
@@ -32,7 +36,6 @@ api:
     key: !secret atom__encryption_key
 
 # --- Netwerk & Webserver ------------------------------------------------------
-
 wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
@@ -42,14 +45,14 @@ wifi:
 
 captive_portal:
 
-web_server:
-  port: 80
-  auth:
-    username: rients
-    password: !secret atom__web_password
+#web_server:
+#  port: 80
+#  auth:
+#    type: digest
+#    username: rients
+#    password: !secret atom__web_password
 
 # --- Bluetooth Proxy ----------------------------------------------------------
-
 bluetooth_proxy:
   active: true
 
@@ -58,7 +61,6 @@ esp32_ble_tracker:
     active: true
 
 # --- Hardware Bussen (Grove Poort) --------------------------------------------
-
 i2c:
   id: bus_a
   sda: GPIO26
@@ -66,12 +68,10 @@ i2c:
   scan: true
 
 # --- Knoppen & Schakelaars ----------------------------------------------------
-
 button:
   - platform: restart
     id: button_restart
     name: "Restart"
-
   - platform: safe_mode
     id: button_safe_mode
     name: "Safe Mode Boot"
@@ -80,44 +80,41 @@ binary_sensor:
   - platform: status
     id: ha_api_status
     name: "Home Assistant API Connection"
-
-  - platform: gpio
-    name: "Knop"
-    pin:
-      number: GPIO39
-      inverted: true
-      mode: INPUT
-    filters:
-      - delayed_off: 10ms
-    on_click:
-      - min_length: 10ms
-        max_length: 350ms
-        then:
-          - logger.log: "Button short click"
-      - min_length: 350ms
-        max_length: 4000ms
-        then:
-          - logger.log: "Button long click"
+#  - platform: gpio
+#    name: "Knop"
+#    pin:
+#      number: GPIO39
+#      inverted: true
+#      mode: INPUT
+#    filters:
+#      - delayed_off: 10ms
+#    on_click:
+#      - min_length: 50ms
+#        max_length: 350ms
+#        then:
+#          - logger.log: "Button short click"
+#      - min_length: 350ms
+#        max_length: 4000ms
+#        then:
+#          - logger.log: "Button long click"
 
 # --- Verlichting --------------------------------------------------------------
-
-light:
-  - platform: esp32_rmt_led_strip
-    id: atom_light
-    name: "Atom RGB Licht"
-    pin: GPIO27
-    num_leds: 1
-    chipset: SK6812
-    channel_colors: GRB
-    restore_mode: RESTORE_DEFAULT_OFF
-    effects:
-      - random:
-          name: "Willekeurig"
-          transition_length: 1s
-          update_interval: 1s
+#light:
+#  - platform: esp32_rmt_led_strip
+#   id: atom_light
+#    name: "Atom RGB Licht"
+#    pin: GPIO27
+#    num_leds: 1
+#    chipset: SK6812
+#    channel_colors: GRB
+#    restore_mode: RESTORE_DEFAULT_OFF
+#    effects:
+#      - random:
+#          name: "Willekeurig"
+#          transition_length: 1s
+#          update_interval: 1s
 
 # --- Sensoren -----------------------------------------------------------------
-
 sensor:
   # ENV III - Temperatuur & Luchtvochtigheid (SHT30)
   - platform: sht3xd
@@ -127,6 +124,9 @@ sensor:
     temperature:
       id: env3_temp
       name: "Temperatuur"
+      # Optioneel: compenseer voor warmte van de Atom zelf (bijv. -1.5 graad)
+      # filters:
+      #   - offset: -1.5
     humidity:
       id: env3_hum
       name: "Luchtvochtigheid"
@@ -145,28 +145,12 @@ sensor:
   # Diagnostiek & Systeem
   - platform: uptime
     name: "Uptime"
-
   - platform: wifi_signal
     id: wifi_signal_dbm
     name: "WiFi Signal"
     update_interval: 60s
 
-  - platform: debug
-    free:
-      name: "Heap Free"
-    loop_time:
-      name: "Loop Time"
-
-
 # --- Tekst & Info Sensoren ----------------------------------------------------
-
-text_sensor:
-  - platform: version
-    name: "ESPHome Version"
-
-  - platform: debug
-    device:
-      name: "Device Info"
-    reset_reason:
-      name: "Reset Reason"
-
+#text_sensor:
+# - platform: version
+#    name: "ESPHome Version"
