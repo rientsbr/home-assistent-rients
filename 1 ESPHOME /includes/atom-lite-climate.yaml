@@ -1,85 +1,193 @@
-# Gemeenscahppelijke deel ATOM
+# ==============================================================================
+# M5Stack Atom + Mitsubishi MFZ-KT50VG (CN105) + Externe Temp
+# (Gebaseerd op de ingebouwde ESPHome mitsubishi_cn105 component)
+# ==============================================================================
 
 esphome:
   name: ${device_name}
   friendly_name: ${friendly_name}
-  min_version: 2025.11.0
-  #name_add_mac_suffix: true
+  min_version: 2026.11.0
 
-# We gebruiken de M5 Atom ESP32 bord maar wel met de nieuwste framework.
 esp32:
   board: m5stack-atom
   framework:
     type: esp-idf
     advanced:
-      sram1_as_iram: true
+      sram1_as_iram: true  # Geeft extra geheugenruimte voor BLE
 
-debug:
-  update_interval: 5s
-
-# Enable logging
 logger:
-  #hardware_uart: USB_CDC  # USB serial on S3; use UART1 if CN105 is on UART0 (see #725)
-#  hardware_uart: UART1
-  baud_rate: 0
-  # hardware_uart: UART1  # Uncomment on ESP8266 *and* ESP32 if UART0 is used by CN105 (see #725)
-  level: INFO
-  logs:
-    EVT_SETS: INFO
-    WIFI: INFO
-    MQTT: INFO
-    WRITE_SETTINGS: INFO
-    SETTINGS: INFO
-    STATUS: INFO
-    # CN105 connection/bootstrap diagnostics (UART init + CONNECT handshake)
-    CN105_CONN: INFO
-    CN105Climate: WARN
-    CN105: INFO
-    climate: WARN
-    sensor: WARN
-    chkSum: INFO
-    WRITE: WARN
-    READ: WARN
-    Header: INFO
-    Decoder: INFO
-    CONTROL_WANTED_SETTINGS: INFO
-# Swap the above settings with these debug settings for development or troubleshooting
-#  level: DEBUG
-#  logs:
-#    EVT_SETS : DEBUG
-#    WIFI : INFO
-#    MQTT : INFO
-#    WRITE_SETTINGS : DEBUG
-#    SETTINGS : DEBUG
-#    STATUS : INFO
-#    CN105Climate: WARN
-#    CN105: DEBUG
-#    climate: WARN
-#    sensor: WARN
-#    chkSum : INFO
-#    WRITE : WARN
-#    READ : WARN
-#    Header: INFO
-#    Decoder : DEBUG
-#    CONTROL_WANTED_SETTINGS: DEBUG
+  baud_rate: 0  # Verplicht/aanbevolen zodat UART-logging niet stoort
 
+# --- Netwerk & Toegang ---
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  power_save_mode: none  # Voorkomt WiFi-drops in combinatie met Bluetooth Proxy
+  ap:
+    ssid: ${device_name}
+    password: !secret atom__accesspoint
 
-packages:
-  ha: !include ha-integration-config.yaml
-  binary_sensor: !include binary-sensor-config.yaml
-  bt_proxy: !include bt-proxy-config.yaml
-  sensor-config: !include sensor-config-airco.yaml
-  climate: !include climate-config.yaml
+captive_portal:
 
-# Restart & Safe Mode Buttons
+api:
+  encryption:
+    key: !secret atom__encryption_key
+
+ota:
+  - platform: esphome
+
+time:
+  - platform: homeassistant
+    id: ha_time
+
+# --- Bluetooth Proxy ---
+bluetooth_proxy:
+  active: true
+
+esp32_ble_tracker:
+  scan_parameters:
+    active: true
+    interval: 320ms
+    window: 30ms
+
+# --- Mitsubishi Airco (Ingebouwde CN105 component via Grove-poort) ---
+uart:
+  id: ac_uart
+  baud_rate: 2400
+  data_bits: 8
+  parity: EVEN
+  stop_bits: 1
+  tx_pin:
+    number: GPIO32
+    mode:
+      output: true
+      open_drain: true
+      pullup: true
+  rx_pin:
+    number: GPIO26
+    mode:
+      input: true
+      pullup: true
+  #debug:
+  #  direction: BOTH
+
+mitsubishi_cn105:
+  id: hp
+  uart_id: ac_uart
+
+climate:
+  - platform: mitsubishi_cn105
+    id: airco_climate
+    mitsubishi_cn105_id: hp
+    name: "Airco Vloermodel"
+    supported_swing_modes: "VERTICAL" # Vloermodel ondersteunt meestal alleen verticaal
+    visual:
+      min_temperature: 16
+      max_temperature: 31
+      temperature_step:
+        target_temperature: 0.5
+        current_temperature: 0.1
+
+# --- Selects: Lamelstand & Temperatuurbron ---
+select:
+  # Nieuwe manier voor lamelbediening in de ingebouwde component
+  - platform: mitsubishi_cn105
+    mitsubishi_cn105_id: hp
+    vertical_vane_direction:
+      name: "Verticale Lamel"
+
+  # Keuze: Interne of Externe Temperatuursensor
+  - platform: template
+    id: sel_temp
+    name: "Temperatuurbron Airco"
+    options:
+      - "Intern"
+      - "Extern"
+    initial_option: "Extern"
+    optimistic: true
+    restore_value: true
+    icon: "mdi:thermometer-lines"
+    on_value:
+      - if:
+          condition:
+            select.is:
+              id: sel_temp
+              options:
+                - "Intern"
+          then:
+            - mitsubishi_cn105.clear_remote_temperature:
+                id: hp
+      - if:
+          condition:
+            select.is:
+              id: sel_temp
+              options:
+                - "Extern"
+          then:
+            - if:
+                condition:
+                  lambda: 'return !isnan(id(ha_externe_temperatuur).state);'
+                then:
+                  - mitsubishi_cn105.set_remote_temperature:
+                      id: hp
+                      temperature: !lambda 'return id(ha_externe_temperatuur).state;'
+
+# --- Hardware: Status ---
+binary_sensor:
+  - platform: status
+    name: "Home Assistant Verbinding"
+    id: ha_api_status
+
+# --- Systeembeheer & Status ---
 button:
+  - platform: restart
+    name: "Opnieuw opstarten"
   - platform: safe_mode
-    id: button_safe_mode
-    name: Safe Mode Boot
+    name: "Safe Mode Boot"
 
-  - platform: factory_reset
-    id: factory_reset_btn
-    name: Factory reset
+sensor:
+  - platform: uptime
+    name: "Uptime"
+  - platform: wifi_signal
+    id: wifi_signal_dbm
+    name: "WiFi Signaal"
+    update_interval: 60s
 
+  # Externe sensor uit Home Assistant (stuurt de airco aan)
+  - platform: homeassistant
+    id: ha_externe_temperatuur
+    entity_id: sensor.temperatuur_woonkamer
+    internal: true
+    filters:
+      - filter_out: nan
+      - clamp:
+          min_value: 8.0
+          max_value: 39.5
+          ignore_out_of_range: true
+      - heartbeat: 60s  # Houdt de externe temperatuur actief bij de airco
+      - timeout: 600s   # Valt terug op interne sensor als HA >10 min geen waarde stuurt
+    on_value:
+      - if:
+          condition:
+            all:
+              - select.is:
+                  id: sel_temp
+                  options:
+                    - "Extern"
+              - lambda: 'return !isnan(x);'
+          then:
+            - mitsubishi_cn105.set_remote_temperature:
+                id: hp
+                temperature: !lambda 'return x;'
+          else:
+            - mitsubishi_cn105.clear_remote_temperature:
+                id: hp
 
-
+text_sensor:
+  - platform: version
+    name: "ESPHome Versie"
+  - platform: wifi_info
+    ip_address:
+      name: "IP Adres"
+      id: wifi_ip
+      

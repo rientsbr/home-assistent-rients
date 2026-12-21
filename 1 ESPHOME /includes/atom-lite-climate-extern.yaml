@@ -1,0 +1,209 @@
+# ==============================================================================
+# M5Stack Atom + Mitsubishi MFZ-KT50VG (CN105) + Externe Temp
+# (Gebaseerd op de externe MitsubishiCN105ESPHome component)
+# ==============================================================================
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+  min_version: 2026.11.0
+
+esp32:
+  board: m5stack-atom
+  framework:
+    type: esp-idf
+    advanced:
+      sram1_as_iram: true  # Geeft extra geheugenruimte voor BLE
+      flash_chip: gd
+
+# --- Externe Component ---
+external_components:
+  - source: github://MitsubishiCN105ESPHome/MitsubishiCN105ESPHome
+
+logger:
+  baud_rate: 0  # Verplicht zodat UART-logging niet stoort
+  level: WARN
+
+# --- Netwerk & Toegang ---
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  power_save_mode: none  # Voorkomt WiFi-drops in combinatie met Bluetooth Proxy
+  ap:
+    ssid: ${device_name}
+    password: !secret atom__accesspoint
+
+captive_portal:
+
+api:
+  encryption:
+    key: !secret atom__encryption_key
+
+ota:
+  - platform: esphome
+
+time:
+  - platform: homeassistant
+    id: ha_time
+
+# --- Bluetooth Proxy ---
+bluetooth_proxy:
+  active: true
+
+esp32_ble_tracker:
+  scan_parameters:
+    active: false
+    interval: 320ms
+    window: 30ms
+
+# --- Mitsubishi Airco (Externe CN105 component via Grove-poort) ---
+uart:
+  id: ac_uart
+  baud_rate: 2400
+  data_bits: 8
+  parity: EVEN
+  stop_bits: 1
+  tx_pin:
+    number: GPIO32
+    mode:
+      output: true
+#      open_drain: true
+      pullup: true
+  rx_pin:
+    number: GPIO26
+    mode:
+      input: true
+      pullup: true
+  #debug:
+  #  direction: BOTH
+
+climate:
+  - platform: cn105
+    id: hp
+    uart_id: ac_uart
+    name: "Airco Vloermodel"
+    update_interval: 5s
+    remote_temperature_timeout: 10min  # Valt na 10 min terug op interne sensor
+    vertical_vane_select:
+      name: "Verticale Lamel"
+    visual:
+      min_temperature: 16
+      max_temperature: 31
+      temperature_step:
+        target_temperature: 0.5
+        current_temperature: 0.1
+    # --- Extra sensoren van de airco (Diagnostiek) ---
+    outside_air_temperature_sensor:
+      name: "Buitentemperatuur Airco"
+      entity_category: diagnostic
+    input_power_sensor:
+      name: "Opgenomen Vermogen"
+      entity_category: diagnostic
+    kwh_sensor:
+      name: "Energieverbruik"
+      entity_category: diagnostic
+    runtime_hours_sensor:
+      name: "Draaiuren"
+      entity_category: diagnostic
+    stage_sensor:
+      name: "Bedrijfsfase"
+      entity_category: diagnostic
+    sub_mode_sensor:
+      name: "Submodus"
+      entity_category: diagnostic
+
+
+# --- Selects: Temperatuurbron ---
+select:
+  # Keuze: Interne of Externe Temperatuursensor
+  - platform: template
+    id: sel_temp
+    name: "Temperatuurbron Airco"
+    options:
+      - "Intern"
+      - "Extern"
+    initial_option: "Extern"
+    optimistic: true
+    restore_value: true
+    icon: "mdi:thermometer-lines"
+    on_value:
+      - if:
+          condition:
+            select.is:
+              id: sel_temp
+              options:
+                - "Intern"
+          then:
+            - lambda: 'id(hp).set_remote_temperature(0);'
+      - if:
+          condition:
+            select.is:
+              id: sel_temp
+              options:
+                - "Extern"
+          then:
+            - if:
+                condition:
+                  lambda: 'return !isnan(id(ha_externe_temperatuur).state);'
+                then:
+                  - lambda: 'id(hp).set_remote_temperature(id(ha_externe_temperatuur).state);'
+
+# --- Hardware: Status ---
+binary_sensor:
+  - platform: status
+    name: "Home Assistant Verbinding"
+    id: ha_api_status
+    entity_category: diagnostic
+    on_release:
+      - lambda: 'id(hp).set_remote_temperature(0);'
+
+# --- Systeembeheer & Status ---
+button:
+  - platform: restart
+    name: "Opnieuw opstarten"
+    entity_category: diagnostic
+  - platform: safe_mode
+    name: "Safe Mode Boot"
+    entity_category: diagnostic
+
+sensor:
+  - platform: uptime
+    name: "Uptime"
+    update_interval: 300s
+    entity_category: diagnostic
+    
+  - platform: wifi_signal
+    id: wifi_signal_dbm
+    name: "WiFi Signaal"
+    update_interval: 300s
+    entity_category: diagnostic
+
+  # Externe sensor uit Home Assistant (stuurt de airco aan)
+  - platform: homeassistant
+    id: ha_externe_temperatuur
+    entity_id: sensor.temperatuur_woonkamer
+    internal: true
+    filters:
+      - filter_out: nan
+      - clamp:
+          min_value: 8.0
+          max_value: 39.5
+          ignore_out_of_range: true
+#      - timeout: 600s   # Valt terug op interne sensor als HA >10 min geen waarde stuurt
+      - heartbeat: 60s  # Houdt de externe temperatuur actief bij de airco
+
+    on_value:
+      - if:
+          condition:
+            all:
+              - binary_sensor.is_on: ha_api_status
+              - select.is:
+                  id: sel_temp
+                  options:
+                    - "Extern"
+              - lambda: 'return !isnan(x);'
+          then:
+            - lambda: 'id(hp).set_remote_temperature(x);'
+          else:
+            - lambda: 'id(hp).set_remote_temperature(0);'
+

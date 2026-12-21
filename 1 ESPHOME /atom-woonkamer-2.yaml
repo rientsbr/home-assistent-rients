@@ -6,8 +6,8 @@
 substitutions:
 
   device_name: "atom-woonkamer-2"
-  internal_name: "Woonk-Airco"
-  friendly_name: Airco
+  internal_name: "Atom Woonkamer 2"
+  friendly_name: Atom Woonkamer-2
 
 <<: !include includes/atom-lite-bt.yaml
 #<<: !include includes/atom-lite-climate.yaml

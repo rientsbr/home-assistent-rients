@@ -1,0 +1,203 @@
+# ==============================================================================
+# Gemeenschappelijke basisconfiguratie - M5Stack Atom + ENV III
+# ==============================================================================
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+  min_version: 2025.11.0
+
+esp32:
+  board: m5stack-atom
+  framework:
+    type: esp-idf
+    advanced:
+      sram1_as_iram: true
+
+# --- Systeem & Logging --------------------------------------------------------
+
+logger:
+  baud_rate: 0
+
+time:
+  - platform: homeassistant
+    id: ha_time
+
+ota:
+  - platform: esphome
+
+api:
+  encryption:
+    key: !secret atom__encryption_key
+
+# --- Netwerk & Webserver ------------------------------------------------------
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: ${device_name}
+    password: !secret atom__accesspoint
+
+captive_portal:
+
+web_server:
+  port: 80
+  auth:
+    username: rients
+    password: !secret atom__web_password
+    type: digest
+
+# --- Bluetooth Proxy ----------------------------------------------------------
+
+bluetooth_proxy:
+  active: true
+
+esp32_ble_tracker:
+  scan_parameters:
+    active: true
+
+# --- Hardware Bussen (Grove Poort) --------------------------------------------
+
+i2c:
+  id: bus_a
+  sda: GPIO26
+  scl: GPIO32
+  scan: true
+
+# --- Knoppen & Schakelaars ----------------------------------------------------
+
+button:
+  - platform: restart
+    id: button_restart
+    name: "Restart"
+
+  - platform: safe_mode
+    id: button_safe_mode
+    name: "Safe Mode Boot"
+
+
+binary_sensor:
+  - platform: status
+    id: ha_api_status
+    name: "Home Assistant API Connection"
+
+  - platform: gpio
+    name: "Knop"
+    pin:
+      number: GPIO39
+      inverted: true
+      mode: INPUT
+    filters:
+      - delayed_off: 10ms
+    on_click:
+      - min_length: 10ms
+        max_length: 350ms
+        then:
+          - logger.log: "Button short click"
+      - min_length: 350ms
+        max_length: 4000ms
+        then:
+          - logger.log: "Button long click"
+
+# --- Verlichting --------------------------------------------------------------
+
+light:
+  - platform: esp32_rmt_led_strip
+    id: atom_light
+    name: "Atom RGB Licht"
+    pin: GPIO27
+    num_leds: 1
+    chipset: SK6812
+    channel_colors: GRB
+    restore_mode: RESTORE_DEFAULT_OFF
+    effects:
+      - random:
+          name: "Willekeurig"
+          transition_length: 1s
+          update_interval: 1s
+
+# --- Sensoren -----------------------------------------------------------------
+
+sensor:
+  # ENV III - Temperatuur & Luchtvochtigheid (SHT30)
+  - platform: sht3xd
+    i2c_id: bus_a
+    address: 0x44
+    update_interval: 60s
+    temperature:
+      id: env3_temp
+      name: "Temperatuur"
+    humidity:
+      id: env3_hum
+      name: "Luchtvochtigheid"
+
+  # ENV III - Luchtdruk (QMP6988)
+  - platform: qmp6988
+    i2c_id: bus_a
+    address: 0x70
+    update_interval: 60s
+    iir_filter: 4x
+    pressure:
+      id: env3_press
+      name: "Luchtdruk"
+      oversampling: 8x
+
+  # Diagnostiek & Systeem
+  - platform: uptime
+    name: "Uptime"
+
+  - platform: wifi_signal
+    id: wifi_signal_dbm
+    name: "WiFi Signal"
+    update_interval: 60s
+
+  - platform: debug
+    free:
+      name: "Heap Free"
+    loop_time:
+      name: "Loop Time"
+
+  # Home Assistant Import
+  - platform: homeassistant
+    id: ha_cdeg_sejour_et_cuisine
+    entity_id: sensor.temperature_sejour
+    internal: true
+
+# --- Tekst & Info Sensoren ----------------------------------------------------
+
+text_sensor:
+  - platform: version
+    name: "ESPHome Version"
+
+  - platform: wifi_info
+    ip_address:
+      id: wifi_ip
+      name: "IP Address"
+    ssid:
+      id: wifi_ssid
+      name: "SSID"
+    bssid:
+      id: wifi_bssid
+      name: "BSSID"
+
+  - platform: debug
+    device:
+      name: "Device Info"
+    reset_reason:
+      name: "Reset Reason"
+
+  - platform: text
+    name: "Status"
+    source_id: my_text
+    icon: "mdi:alpha-i-circle-outline"
+
+text:
+  - platform: template
+    id: my_text
+    name: "Tekst Sensor"
+    optimistic: true
+    min_length: 0
+    max_length: 100
+    mode: text
+    icon: "mdi:cursor-text"

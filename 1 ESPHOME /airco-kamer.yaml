@@ -1,0 +1,12 @@
+#
+# Dit is de configuratie voor de ATOM-LITE ESP32 Blueutooth Proxy
+# 
+#  Als eerste definieer variabelen om zo deze code te kunnen hergebruiken.
+#
+substitutions:
+
+  device_name: "airco"
+  internal_name: "Airco"
+  friendly_name: Airco 
+
+<<: !include includes/atom-lite-climate-extern.yaml

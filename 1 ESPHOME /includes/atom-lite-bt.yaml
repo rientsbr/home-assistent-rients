@@ -1,45 +1,142 @@
-# Gemeenscahppelijke deel ATOM
+# ==============================================================================
+# Gemeenschappelijke basisconfiguratie: M5Stack Atom (ESP32)
+# ==============================================================================
 
 esphome:
   name: ${device_name}
   friendly_name: ${friendly_name}
   min_version: 2025.11.0
-  #name_add_mac_suffix: true
 
-# We gebruiken de M5 Atom ESP32 bord maar wel met de nieuwste framework.
 esp32:
   board: m5stack-atom
   framework:
     type: esp-idf
     advanced:
-      sram1_as_iram: true
+      sram1_as_iram: true  # Geeft extra geheugenruimte, essentieel voor BLE + Webserver
 
-debug:
-  update_interval: 5s
-
-# Enable logging
 logger:
-  baud_rate: 0
+  baud_rate: 0  # Bespaart CPU-tijd door seriële logging uit te schakelen
 
+# --- Netwerk & Toegang ---
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: ${device_name}
+    password: !secret atom__accesspoint
 
+captive_portal:
 
+web_server:
+  port: 80
+  auth:
+    username: rients
+    password: !secret atom__web_password
+    type: digest
 
-packages:
-  ha: !include ha-integration-config.yaml
-  binary_sensor: !include binary-sensor-config.yaml
-  bt_proxy: !include bt-proxy-config.yaml
-  sensor-config: !include sensor-config.yaml
+api:
+  encryption:
+    key: !secret atom__encryption_key
 
+ota:
+  - platform: esphome
 
-# Restart & Safe Mode Buttons
+time:
+  - platform: homeassistant
+    id: ha_time
+
+# --- Bluetooth Proxy ---
+bluetooth_proxy:
+  active: true
+
+esp32_ble_tracker:
+  scan_parameters:
+    active: true
+    interval: 320ms
+    window: 30ms
+
+# --- Hardware: Knop & RGB LED ---
+binary_sensor:
+  - platform: status
+    name: "Home Assistant Verbinding"
+    id: ha_api_status
+
+  - platform: gpio
+    name: "Knop"
+    pin:
+      number: GPIO39
+      inverted: true
+      mode: INPUT
+    filters:
+      - delayed_off: 10ms
+    on_click:
+      - min_length: 10ms
+        max_length: 350ms
+        then:
+          - logger.log: "Knop: kort ingedrukt"
+      - min_length: 350ms
+        max_length: 4000ms
+        then:
+          - logger.log: "Knop: lang ingedrukt"
+
+light:
+  - platform: esp32_rmt_led_strip
+    id: atom_light
+    name: "RGB Licht"
+    pin: GPIO27
+    num_leds: 1
+    chipset: SK6812
+    channel_colors: GRB
+    restore_mode: RESTORE_DEFAULT_OFF
+    effects:
+      - random:
+          name: "Willekeurig"
+          transition_length: 1s
+          update_interval: 1s
+
+# --- Systeembeheer & Status ---
 button:
+  - platform: restart
+    name: "Opnieuw opstarten"
   - platform: safe_mode
-    id: button_safe_mode
-    name: Safe Mode Boot
-
-  - platform: factory_reset
-    id: factory_reset_btn
-    name: Factory reset
+    name: "Safe Mode Boot"
 
 
+sensor:
+  - platform: uptime
+    name: "Uptime"
+  - platform: wifi_signal
+    id: wifi_signal_dbm
+    name: "WiFi Signaal"
+    update_interval: 60s
 
+  # Externe sensor uit Home Assistant
+  - platform: homeassistant
+    id: ha_cdeg_sejour_et_cuisine
+    entity_id: sensor.temperature_sejour
+    internal: true
+
+text_sensor:
+  - platform: version
+    name: "ESPHome Versie"
+  - platform: wifi_info
+    ip_address:
+      name: "IP Adres"
+      id: wifi_ip
+    ssid:
+      name: "WiFi SSID"
+      id: wifi_ssid
+    bssid:
+      name: "WiFi BSSID"
+      id: wifi_bssid
+
+# --- Vrij tekstveld (invoer vanuit Home Assistant) ---
+text:
+  - platform: template
+    id: my_text
+    name: "Tekst Sensor"
+    optimistic: true
+    min_length: 0
+    max_length: 100
+    mode: "text"
+    icon: "mdi:cursor-text"
